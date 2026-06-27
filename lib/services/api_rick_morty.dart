@@ -23,8 +23,10 @@ class ApiService {
     return allCharacters;
   }
 
+  // Obtener una página de personajes
   Future<CharacterPage> getCharactersPage(int page) async {
-    final data = await _getJson('$baseUrl/charac/te?page=$page');
+    final data = await _getJson('$baseUrl/character?page=$page');
+
     final info = data['info'] as Map<String, dynamic>;
 
     return CharacterPage(
@@ -35,6 +37,7 @@ class ApiService {
     );
   }
 
+  // Obtener un rango de páginas
   Future<List<Character>> getCharactersPages(int fromPage, int toPage) async {
     final characters = <Character>[];
 
@@ -46,13 +49,16 @@ class ApiService {
     return characters;
   }
 
-  // Obtener episodios por URLs
+  // Obtener episodios por URL
   Future<List<Episode>> getEpisodesByUrls(List<String> episodeUrls) async {
-    // Tomamos solo los primeros 5 episodios para no sobrecargar
-    final episodes = await Future.wait(episodeUrls.take(5).map(_getJson));
+    final episodes = await Future.wait(
+      episodeUrls.take(5).map((url) => _getJson(url)),
+    );
+
     return episodes.map((json) => Episode.fromJson(json)).toList();
   }
 
+  // Método para obtener JSON desde una URL
   Future<Map<String, dynamic>> _getJson(String url) async {
     const maxAttempts = 2;
 
@@ -68,24 +74,27 @@ class ApiService {
 
         if (response.statusCode == 429) {
           await Future.delayed(Duration(seconds: attempt));
+          continue;
         }
 
-        throw Exception('Respuesta ${response.statusCode}');
-      } catch (error) {
+        throw Exception(
+          'Error ${response.statusCode}: ${response.reasonPhrase}',
+        );
+      } catch (e) {
         if (attempt == maxAttempts) {
-          throw Exception('Error al cargar datos: $error');
+          throw Exception('Error al cargar datos: $e');
         }
       }
     }
 
-    throw Exception('Error al cargar datos');
+    throw Exception('No fue posible obtener los datos.');
   }
 
+  // Convertir JSON a lista de personajes
   List<Character> _parseCharacters(Map<String, dynamic> data) {
     final results = data['results'] as List<dynamic>;
-    return results
-        .map((json) => Character.fromJson(json as Map<String, dynamic>))
-        .toList();
+
+    return results.map((json) => Character.fromJson(json)).toList();
   }
 }
 
